@@ -272,9 +272,20 @@ impl ClearADIClient {
             .send().await?;
         let text = resp.text().await?;
 
+        debug!("startMachineProvisioning response: {}", text);
+
         let protocol_val = plist::Value::from_reader(Cursor::new(text.as_str()))?;
-        let spim = base64_decode(protocol_val.as_dictionary().unwrap().get("Response").unwrap().as_dictionary().unwrap()
-        .get("spim").unwrap().as_string().unwrap());
+        let spim_dict = protocol_val.as_dictionary()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No dictionary in start response")))?;
+        let response_dict = spim_dict.get("Response")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No Response in start plist. Keys: {:?}", spim_dict.keys().collect::<Vec<_>>())))?
+            .as_dictionary()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("Response not a dictionary")))?;
+        let spim_str = response_dict.get("spim")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No spim in response. Keys: {:?}", response_dict.keys().collect::<Vec<_>>())))?
+            .as_string()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("spim not a string")))?;
+        let spim = base64_decode(spim_str);
 
         let flavor = if self.login_info.mme_client_info.contains("iPhone OS") {
             ProvisionedFlavor::IOS
@@ -291,12 +302,28 @@ impl ClearADIClient {
             .send().await?;
         let text = resp.text().await?;
 
+        debug!("Provisioning response: {}", text);
+
         let protocol_val = plist::Value::from_reader(Cursor::new(text.as_str()))?;
-        let response = protocol_val.as_dictionary().unwrap().get("Response").unwrap().as_dictionary().unwrap();
-        
-        let ptm = response.get("ptm").unwrap().as_string().unwrap();
-        let tk = response.get("tk").unwrap().as_string().unwrap();
-        let rinfo = response.get("X-Apple-I-MD-RINFO").unwrap().as_string().unwrap();
+        let response = protocol_val.as_dictionary()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No dictionary in response: {}", text)))?
+            .get("Response")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No Response key in plist: {}", text)))?
+            .as_dictionary()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("Response is not a dictionary")))?;
+
+        let ptm = response.get("ptm")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No ptm in response. Keys: {:?}", response.keys().collect::<Vec<_>>())))?
+            .as_string()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("ptm is not a string")))?;
+        let tk = response.get("tk")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No tk in response")))?
+            .as_string()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("tk is not a string")))?;
+        let rinfo = response.get("X-Apple-I-MD-RINFO")
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("No X-Apple-I-MD-RINFO in response")))?
+            .as_string()
+            .ok_or_else(|| AnisetteError::Anyhow(anyhow::anyhow!("X-Apple-I-MD-RINFO is not a string")))?;
 
         let machine = session.finish(&base64_decode(tk), &base64_decode(ptm))?;
 

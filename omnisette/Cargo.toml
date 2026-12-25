@@ -8,6 +8,8 @@ async = ["dep:async-trait"]
 default = ["dep:remove-async-await", "async"]
 remote-anisette-v3 = ["async", "dep:tokio-tungstenite", "dep:futures-util"]
 remote-clearadi = ["async", "dep:clearadi"]
+prefer-aoskit = []
+prefer-remote-anisette-v3 = []
 
 [dependencies]
 base64 = "0.21"

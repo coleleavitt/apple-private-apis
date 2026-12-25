@@ -36,4 +36,6 @@ pub enum Error {
     HardwareKeyError,
     #[error("Bad SPD {0}!")]
     BadSpd(String),
+    #[error("Bad GSA token header: {0}")]
+    BadTokenHeader(String),
 }
